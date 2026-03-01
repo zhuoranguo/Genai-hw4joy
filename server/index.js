@@ -1,5 +1,9 @@
 require('dotenv').config();
 const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const { Innertube } = require('youtubei.js');
+const { YoutubeTranscript } = require('youtube-transcript');
 const { MongoClient, ObjectId } = require('mongodb');
 const bcrypt = require('bcryptjs');
 const cors = require('cors');
@@ -8,13 +12,28 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 
+const fetchJson = async (url) => {
+  const fetch = (...args) => import('node-fetch').then(({ default: fetchImpl }) => fetchImpl(...args));
+  const res = await fetch(url, {
+    headers: { 'User-Agent': 'Mozilla/5.0 (chatapp-websearch)' },
+  });
+  if (!res.ok) throw new Error(`Fetch failed: ${res.status}`);
+  return res.text();
+};
+
 const URI = process.env.REACT_APP_MONGODB_URI || process.env.MONGODB_URI || process.env.REACT_APP_MONGO_URI;
 const DB = 'chatapp';
 
 let db;
 
 async function connect() {
-  const client = await MongoClient.connect(URI);
+  const options = {};
+  if (process.env.MONGO_TLS === 'true') options.tls = true;
+  if (process.env.MONGO_TLS_INSECURE === 'true') {
+    options.tls = true;
+    options.tlsInsecure = true;
+  }
+  const client = await MongoClient.connect(URI, options);
   db = client.db(DB);
   console.log('MongoDB connected');
 }
@@ -47,7 +66,7 @@ app.get('/api/status', async (req, res) => {
 
 app.post('/api/users', async (req, res) => {
   try {
-    const { username, password, email } = req.body;
+    const { username, password, email, firstName, lastName } = req.body;
     if (!username || !password)
       return res.status(400).json({ error: 'Username and password required' });
     const name = String(username).trim().toLowerCase();
@@ -58,6 +77,8 @@ app.post('/api/users', async (req, res) => {
       username: name,
       password: hashed,
       email: email ? String(email).trim().toLowerCase() : null,
+      firstName: firstName ? String(firstName).trim() : null,
+      lastName: lastName ? String(lastName).trim() : null,
       createdAt: new Date().toISOString(),
     });
     res.json({ ok: true });
@@ -76,7 +97,13 @@ app.post('/api/users/login', async (req, res) => {
     if (!user) return res.status(401).json({ error: 'User not found' });
     const ok = await bcrypt.compare(password, user.password);
     if (!ok) return res.status(401).json({ error: 'Invalid password' });
-    res.json({ ok: true, username: name });
+    res.json({
+      ok: true,
+      username: name,
+      firstName: user.firstName || null,
+      lastName: user.lastName || null,
+      email: user.email || null,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -201,6 +228,168 @@ app.get('/api/messages', async (req, res) => {
       };
     });
     res.json(msgs);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── YouTube channel download ────────────────────────────────────────────────
+
+const extractChannelMeta = (html) => {
+  const titleMatch = html.match(/<meta property="og:title" content="([^"]+)"/i);
+  const descMatch = html.match(/<meta property="og:description" content="([^"]*)"/i);
+  const channelIdMatch = html.match(/"channelId":"(UC[a-zA-Z0-9_-]{22})"/);
+  return {
+    title: titleMatch ? titleMatch[1] : null,
+    description: descMatch ? descMatch[1] : null,
+    channel_id: channelIdMatch ? channelIdMatch[1] : null,
+  };
+};
+
+const extractVideoIds = (html, max) => {
+  const ids = [];
+  const re = /"videoId":"([a-zA-Z0-9_-]{11})"/g;
+  let match;
+  while ((match = re.exec(html)) !== null) {
+    const id = match[1];
+    if (!ids.includes(id)) ids.push(id);
+    if (ids.length >= max) break;
+  }
+  return ids;
+};
+
+const numOrNull = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+const cleanText = (t) => (t ? String(t).replace(/\s+/g, ' ').trim() : null);
+
+const fetchPublishedDateFromWatch = async (videoId) => {
+  try {
+    const html = await fetchJson(`https://www.youtube.com/watch?v=${videoId}`);
+    const uploadMatch = html.match(/"uploadDate":"([^"]+)"/);
+    if (uploadMatch) return uploadMatch[1];
+    const publishMatch = html.match(/"publishDate":"([^"]+)"/);
+    return publishMatch ? publishMatch[1] : null;
+  } catch {
+    return null;
+  }
+};
+
+const extractVideoIdFromUrl = (input) => {
+  try {
+    const u = new URL(input);
+    if (u.hostname.includes('youtu.be')) {
+      return u.pathname.replace('/', '') || null;
+    }
+    if (u.searchParams.get('v')) return u.searchParams.get('v');
+    const match = u.pathname.match(/\/shorts\/([a-zA-Z0-9_-]{11})/);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+};
+
+app.post('/api/youtube/channel', async (req, res) => {
+  try {
+    const { url, maxVideos, saveToPublic } = req.body || {};
+    if (!url) return res.status(400).json({ error: 'Channel URL required' });
+    const limit = Math.min(Math.max(Number(maxVideos) || 10, 1), 100);
+    const directVideoId = extractVideoIdFromUrl(url);
+    let channelMeta = { title: null, description: null, channel_id: null };
+    let videoIds = [];
+
+    if (directVideoId) {
+      videoIds = [directVideoId];
+    } else {
+      const videosUrl = url.replace(/\/$/, '') + '/videos';
+      const html = await fetchJson(videosUrl);
+      channelMeta = extractChannelMeta(html);
+      videoIds = extractVideoIds(html, limit);
+    }
+
+    if (!videoIds.length) return res.status(400).json({ error: 'No videos found for channel' });
+
+    const yt = await Innertube.create({ retrieve_player: false });
+
+    const videos = [];
+    for (const videoId of videoIds) {
+      let info;
+      try {
+        info = await yt.getBasicInfo(videoId);
+      } catch (err) {
+        console.warn('Video info error:', videoId, err.message);
+        continue;
+      }
+      const basic = info?.basic_info || {};
+      const micro = basic?.microformat || {};
+      let publishedAt =
+        micro?.publish_date ||
+        micro?.upload_date ||
+        basic?.publish_date ||
+        basic?.publishDate ||
+        basic?.published ||
+        basic?.publish_date ||
+        info?.primary_info?.published?.text ||
+        info?.primary_info?.published_time_text?.text ||
+        null;
+      if (!publishedAt) {
+        publishedAt = await fetchPublishedDateFromWatch(videoId);
+      }
+      let transcript = null;
+      try {
+        const transcriptParts = await YoutubeTranscript.fetchTranscript(videoId);
+        transcript = transcriptParts?.map((p) => p.text).join(' ') || null;
+      } catch {
+        transcript = null;
+      }
+
+      const durationSeconds =
+        numOrNull(basic?.duration) ||
+        numOrNull(basic?.length_seconds) ||
+        numOrNull(basic?.duration_seconds) ||
+        numOrNull(basic?.lengthSeconds);
+
+      const inferredChannelTitle = basic?.channel?.name || basic?.author || null;
+      const inferredChannelId = basic?.channel?.id || null;
+      if (!channelMeta.title) channelMeta.title = inferredChannelTitle || channelMeta.title;
+      if (!channelMeta.channel_id) channelMeta.channel_id = inferredChannelId || channelMeta.channel_id;
+
+      videos.push({
+        video_id: videoId,
+        title: cleanText(basic?.title || micro?.title),
+        description: cleanText(basic?.short_description || micro?.description),
+        transcript,
+        duration_seconds: durationSeconds,
+        published_at: publishedAt,
+        view_count: numOrNull(basic?.view_count || basic?.viewCount),
+        like_count: numOrNull(basic?.like_count || basic?.likeCount),
+        comment_count: numOrNull(basic?.comment_count || basic?.commentCount),
+        url: `https://www.youtube.com/watch?v=${videoId}`,
+        thumbnail:
+          basic?.thumbnail?.[basic.thumbnail.length - 1]?.url ||
+          `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      });
+    }
+
+    const payload = {
+      channel: {
+        title: channelMeta.title,
+        description: channelMeta.description,
+        channel_id: channelMeta.channel_id,
+        url,
+      },
+      fetched_at: new Date().toISOString(),
+      videos,
+    };
+
+    if (saveToPublic) {
+      const outPath = path.join(__dirname, '..', 'public', saveToPublic);
+      fs.writeFileSync(outPath, JSON.stringify(payload, null, 2));
+    }
+
+    res.json(payload);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

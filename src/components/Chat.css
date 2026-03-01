@@ -237,6 +237,13 @@
   flex-shrink: 0;
 }
 
+.chat-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
 .chat-header-title {
   font-family: 'Inter', sans-serif;
   font-size: 1rem;
@@ -247,6 +254,30 @@
   overflow: hidden;
   text-overflow: ellipsis;
   letter-spacing: -0.01em;
+}
+
+.chat-tabs {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.chat-tab {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.7);
+  font-family: 'Inter', sans-serif;
+  font-size: 0.78rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.chat-tab.active,
+.chat-tab:hover {
+  background: rgba(99, 102, 241, 0.3);
+  border-color: rgba(99, 102, 241, 0.6);
+  color: #fff;
 }
 
 /* Messages */
@@ -522,6 +553,7 @@
   border-radius: 10px;
   object-fit: cover;
   border: 1px solid rgba(255, 255, 255, 0.1);
+  cursor: pointer;
 }
 
 /* ── Input area ───────────────────────────────────────────────────────────── */
@@ -722,9 +754,9 @@
   font-weight: 600;
 }
 
-/* ── CSV chip (attached file) ────────────────────────────────────────────── */
+/* ── JSON chip (attached file) ───────────────────────────────────────────── */
 
-.csv-chip {
+.json-chip {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -736,12 +768,12 @@
   max-width: 100%;
 }
 
-.csv-chip-icon {
+.json-chip-icon {
   font-size: 0.95rem;
   flex-shrink: 0;
 }
 
-.csv-chip-name {
+.json-chip-name {
   font-family: 'Inter', sans-serif;
   font-size: 0.82rem;
   font-weight: 600;
@@ -752,14 +784,14 @@
   max-width: 180px;
 }
 
-.csv-chip-meta {
+.json-chip-meta {
   font-family: 'Inter', sans-serif;
   font-size: 0.73rem;
   color: rgba(110, 231, 183, 0.6);
   white-space: nowrap;
 }
 
-.csv-chip-remove {
+.json-chip-remove {
   background: none;
   border: none;
   color: rgba(110, 231, 183, 0.5);
@@ -771,13 +803,13 @@
   transition: color 0.15s;
 }
 
-.csv-chip-remove:hover {
+.json-chip-remove:hover {
   color: #6ee7b7;
 }
 
-/* CSV badge on sent user messages */
+/* JSON badge on sent user messages */
 
-.msg-csv-badge {
+.msg-json-badge {
   display: inline-block;
   margin-bottom: 0.4rem;
   padding: 0.2rem 0.55rem;
@@ -887,6 +919,7 @@
   border-radius: 10px;
   margin: 0.6rem 0;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  cursor: pointer;
 }
 
 /* ── Tool calls log ─────────────────────────────────────────────────── */
@@ -940,6 +973,135 @@
   word-break: break-all;
 }
 
+/* ── Metric chart ───────────────────────────────────────────────────── */
+.metric-chart {
+  margin: 1rem 0 0.4rem;
+  padding: 0.9rem 0.8rem 0.6rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+}
+
+.metric-chart.clickable {
+  cursor: pointer;
+}
+
+.metric-chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.55);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.metric-chart-hint {
+  color: rgba(255, 255, 255, 0.35);
+  text-transform: none;
+}
+
+/* ── Video cards ─────────────────────────────────────────────────────── */
+.chat-video-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0.6rem 0 0.4rem;
+}
+
+.video-card {
+  display: flex;
+  gap: 0.8rem;
+  padding: 0.6rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: inherit;
+  text-decoration: none;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.video-card:hover {
+  background: rgba(99, 102, 241, 0.18);
+  border-color: rgba(99, 102, 241, 0.4);
+}
+
+.video-card-thumb {
+  width: 140px;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.video-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.video-card-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.video-card-meta {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* ── Lightbox ───────────────────────────────────────────────────────── */
+.lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 5, 15, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 2rem;
+}
+
+.lightbox-content {
+  max-width: 900px;
+  width: 100%;
+  background: rgba(15, 15, 30, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  padding: 1.5rem;
+}
+
+.lightbox-image {
+  width: 100%;
+  border-radius: 12px;
+}
+
+.lightbox-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+.lightbox-download,
+.lightbox-close {
+  padding: 0.5rem 1rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  cursor: pointer;
+  text-decoration: none;
+  font-size: 0.85rem;
+}
+
+.lightbox-download:hover,
+.lightbox-close:hover {
+  background: rgba(99, 102, 241, 0.3);
+  border-color: rgba(99, 102, 241, 0.6);
+}
+
 /* ── Engagement chart ────────────────────────────────────────────────── */
 .engagement-chart-wrap {
   margin: 1rem 0 0.4rem;
@@ -974,4 +1136,106 @@
 
 .chat-empty-state p {
   margin: 0;
+}
+
+/* ── Download tab ─────────────────────────────────────────────────────────── */
+
+.download-tab {
+  flex: 1;
+  padding: 2rem;
+  overflow-y: auto;
+}
+
+.download-card {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 1.8rem 2rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 18px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.28);
+}
+
+.download-card h3 {
+  margin: 0 0 0.5rem;
+  color: #fff;
+  font-size: 1.2rem;
+}
+
+.download-subtitle {
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0 0 1.5rem;
+  font-size: 0.9rem;
+}
+
+.download-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.download-form label {
+  display: grid;
+  gap: 0.4rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.85rem;
+}
+
+.download-form input {
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+}
+
+.download-form button {
+  padding: 0.75rem 1.2rem;
+  border-radius: 12px;
+  border: 1px solid rgba(129, 140, 248, 0.4);
+  background: rgba(99, 102, 241, 0.85);
+  color: #fff;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.download-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.download-progress {
+  margin-top: 1.1rem;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #60a5fa, #a78bfa);
+  transition: width 0.2s ease;
+}
+
+.download-error {
+  margin-top: 1rem;
+  color: #fca5a5;
+  font-size: 0.85rem;
+}
+
+.download-complete {
+  margin-top: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.download-complete a {
+  color: #93c5fd;
+  font-weight: 600;
+}
+
+.download-complete span {
+  color: rgba(255, 255, 255, 0.5);
+  font-size: 0.8rem;
 }

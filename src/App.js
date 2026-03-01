@@ -4,11 +4,19 @@ import Chat from './components/Chat';
 import './App.css';
 
 function App() {
-  const [user, setUser] = useState(() => localStorage.getItem('chatapp_user'));
+  const [user, setUser] = useState(() => {
+    const raw = localStorage.getItem('chatapp_user');
+    if (!raw) return null;
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return { username: raw };
+    }
+  });
 
-  const handleLogin = (username) => {
-    localStorage.setItem('chatapp_user', username);
-    setUser(username);
+  const handleLogin = (userData) => {
+    localStorage.setItem('chatapp_user', JSON.stringify(userData));
+    setUser(userData);
   };
 
   const handleLogout = () => {
@@ -17,7 +25,7 @@ function App() {
   };
 
   if (user) {
-    return <Chat username={user} onLogout={handleLogout} />;
+    return <Chat username={user.username} userProfile={user} onLogout={handleLogout} />;
   }
   return <Auth onLogin={handleLogin} />;
 }

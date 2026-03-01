@@ -1,14 +1,14 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
-import { CSV_TOOL_DECLARATIONS } from './csvTools';
+import { JSON_TOOL_DECLARATIONS } from './jsonTools';
 
 const genAI = new GoogleGenerativeAI(process.env.REACT_APP_GEMINI_API_KEY || '');
 
-const MODEL = 'gemini-2.0-flash';
+const MODEL = 'gemini-3-flash-preview';
 
 const SEARCH_TOOL = { googleSearch: {} };
 const CODE_EXEC_TOOL = { codeExecution: {} };
 
-export const CODE_KEYWORDS = /\b(plot|chart|graph|analyz|statistic|regression|correlat|histogram|visualiz|calculat|compute|run code|write code|execute|pandas|numpy|matplotlib|csv|data)\b/i;
+export const CODE_KEYWORDS = /\b(plot|chart|graph|analyz|statistic|regression|correlat|histogram|visualiz|calculat|compute|run code|write code|execute|pandas|numpy|matplotlib|csv|json|data)\b/i;
 
 let cachedPrompt = null;
 
@@ -121,18 +121,18 @@ export const streamChat = async function* (history, newMessage, imageParts = [],
   }
 };
 
-// ── Function-calling chat for CSV tools ───────────────────────────────────────
+// ── Function-calling chat for JSON tools ──────────────────────────────────────
 // Gemini picks a tool + args → executeFn runs it client-side (free) → Gemini
 // receives the result and returns a natural-language answer.
 //
 // executeFn(toolName, args) → plain JS object with the result
 // Returns the final text response from the model.
 
-export const chatWithCsvTools = async (history, newMessage, csvHeaders, executeFn) => {
+export const chatWithJsonTools = async (history, newMessage, jsonFields, executeFn) => {
   const systemInstruction = await loadSystemPrompt();
   const model = genAI.getGenerativeModel({
     model: MODEL,
-    tools: [{ functionDeclarations: CSV_TOOL_DECLARATIONS }],
+    tools: [{ functionDeclarations: JSON_TOOL_DECLARATIONS }],
   });
 
   const baseHistory = history.map((m) => ({
@@ -153,9 +153,9 @@ export const chatWithCsvTools = async (history, newMessage, csvHeaders, executeF
 
   const chat = model.startChat({ history: chatHistory });
 
-  // Include column names so the model can match user intent to exact column names
-  const msgWithContext = csvHeaders?.length
-    ? `[CSV columns: ${csvHeaders.join(', ')}]\n\n${newMessage}`
+  // Include fields so the model can match user intent to exact field names
+  const msgWithContext = jsonFields?.length
+    ? `[JSON fields: ${jsonFields.join(', ')}]\n\n${newMessage}`
     : newMessage;
 
   let response = (await chat.sendMessage(msgWithContext)).response;
@@ -171,9 +171,9 @@ export const chatWithCsvTools = async (history, newMessage, csvHeaders, executeF
     if (!funcCall) break;
 
     const { name, args } = funcCall.functionCall;
-    console.log('[CSV Tool]', name, args);
-    const toolResult = executeFn(name, args);
-    console.log('[CSV Tool result]', toolResult);
+    console.log('[JSON Tool]', name, args);
+    const toolResult = await executeFn(name, args);
+    console.log('[JSON Tool result]', toolResult);
 
     // Log the call for persistence
     toolCalls.push({ name, args, result: toolResult });
